@@ -9,8 +9,11 @@ on:
 
 jobs:
   build:
-    name: Verify
+    name: Verify (Java ${{ matrix.java }})
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['17', '21', '25']
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -18,9 +21,46 @@ jobs:
       - name: Setup Java
         uses: actions/setup-java@v5
         with:
-          java-version: '17'
-          distribution: 'adopt'
+          java-version: ${{ matrix.java }}
+          distribution: 'temurin'
           cache: maven
 
       - name: Maven Verify
         run: mvn --no-transfer-progress --batch-mode --update-snapshots --fail-at-end clean verify
+
+      - name: Upload plugin for runtime tests
+        if: matrix.java == '17'
+        uses: actions/upload-artifact@v4
+        with:
+          name: plugin-under-test
+          path: target/hugo-maven-plugin-development.jar
+          if-no-files-found: error
+
+  runtime:
+    name: Demo (Java ${{ matrix.java }})
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: ['8', '11', '17', '21', '25']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin-under-test
+          path: target
+
+      - name: Install the tested plugin JAR
+        run: mvn -B -ntp install:install-file -Dfile=target/hugo-maven-plugin-development.jar -DpomFile=pom.xml
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.java }}
+
+      - name: Build and check the demo
+        working-directory: demos/build
+        run: |
+          mvn -V -B -ntp org.echocat.maven.plugins:hugo-maven-plugin:development:build -Dhugo.config=config.toml -Dhugo.version=0.145.0
+          grep -Fq 'Hello, world!' target/generated-resources/hugo/index.html

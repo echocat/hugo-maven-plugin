@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -54,13 +55,38 @@ public final class Hugo {
 
     public void execute(@Nonnull List<String> arguments, @Nonnull Path inWorkingDirectory) throws UncheckedIOException, FailureException {
         final Process process = start(arguments, inWorkingDirectory);
-        final ProcessLogger processLogger = processLoggerFor(process);
+        final Runtime runtime = Runtime.getRuntime();
+        final Thread shutdownHook = new Thread(() -> stop(process), "hugo-shutdown");
         try {
+            runtime.addShutdownHook(shutdownHook);
+            final ProcessLogger processLogger = processLoggerFor(process);
             process.waitFor();
-            assertNormalExitOf(process);
             processLogger.waitFor();
+            assertNormalExitOf(process);
         } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new RuntimeException("Was interrupted.", e);
+        } finally {
+            stop(process);
+            try {
+                runtime.removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException ignored) {
+                // JVM shutdown is already running.
+            }
+        }
+    }
+
+    private static void stop(@Nonnull Process process) {
+        if (process.isAlive()) {
+            process.destroy();
+            try {
+                if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                }
+            } catch (InterruptedException e) {
+                process.destroyForcibly();
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

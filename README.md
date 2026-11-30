@@ -10,6 +10,7 @@ Plugin that wraps hugo build processes into Maven executions.
    1. [Generic](#generic) 
    2. [`build`](#build) 
    3. [`build-multi`](#build-multi) 
+   4. [`serve`](#serve)
 4. [Contributing](#contributing)
 5. [License](#license)
 
@@ -86,6 +87,7 @@ Please see [demos](demos) for many easy demonstrations how to configure and what
 1. [Generic](#generic) which applies to all goals.
 2. [`build`](#build) to build a single hugo site.
 3. [`build-multi`](#build-multi) to build multiple hugo sites at once.
+4. [`serve`](#serve) to preview a site locally with live reload.
 
 ### Generic
 
@@ -123,6 +125,25 @@ This will build a single hugo site.
 | `outputBase` | `hugo.outputBase` | `path` | Base output directory where to store the generated resources at. See: [demonstration](demos/build-multi). | `${project.build.directory}/generated-resources/hugo` |
 
 > 🚩 = required
+
+### `serve`
+
+Run `mvn hugo:serve` to preview the site at <http://127.0.0.1:1313/> using the same managed Hugo binary as the build. The server runs in the foreground until you press Ctrl+C. This goal has no default lifecycle phase.
+
+For example, to preview a site in `docs` on another port and include drafts:
+
+```shell
+mvn hugo:serve "-Dhugo.workingDirectory=docs" "-Dhugo.port=1414" "-Dhugo.buildDrafts=true"
+```
+
+| Name in POM | Property | Description | Default |
+| ----------- | -------- | ----------- | ------- |
+| `config` | `hugo.config` | Configuration file or directory, as for `build`. | Hugo discovers the configuration in the working directory. |
+| `port` | `hugo.port` | Port to listen on (`--port`). | `1313` |
+| `bind` | `hugo.bind` | Address to listen on (`--bind`). | `127.0.0.1` |
+| `buildDrafts` | `hugo.buildDrafts` | Include draft content (`--buildDrafts`). | `false` |
+
+Use `additionalArguments` in the plugin configuration for other Hugo server flags.
 
 ## Contributing
 
